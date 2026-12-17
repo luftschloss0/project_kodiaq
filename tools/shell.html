@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Project Kodiaq">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Project Kodiaq</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#EDEDED}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom);box-sizing:border-box;
+    user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  .brand{font-size:15px;font-weight:300;letter-spacing:.42em;text-transform:uppercase;margin-right:-.42em;text-align:center}
+  .pins{display:flex;gap:22px;margin:52px 0 56px;height:12px}
+  .pins i{width:11px;height:11px;border-radius:50%;border:1px solid #4a4a4a}
+  .pins i.on{background:#EDEDED;border-color:#EDEDED}
+  .pins.err i{border-color:#FF6B81;background:transparent}
+  .pad{display:grid;grid-template-columns:repeat(3,76px);gap:18px 30px}
+  .pad button{width:76px;height:76px;border-radius:50%;border:1px solid #1e1e1e;background:none;font:300 28px/1 inherit;
+    color:#EDEDED;cursor:pointer;font-variant-numeric:tabular-nums}
+  .pad button:active{background:#111}
+  .pad .blank{visibility:hidden}
+  .pad .del{border-color:transparent;color:#8c8c8c}
+  .pad .del svg{width:26px;height:26px}
+</style>
+</head>
+<body>
+<div class="brand">Project Kodiaq</div>
+<div class="pins" id="pins" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="pad" id="pad">
+  <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+  <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+  <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+  <button class="blank" tabindex="-1" aria-hidden="true"></button><button data-k="0">0</button>
+  <button class="del" data-k="del" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m16 9.5-5 5M11 9.5l5 5"/></svg></button>
+</div>
+<script type="application/json" id="payload">__PAYLOAD__</script>
+<script>
+'use strict';
+(function () {
+  const P = JSON.parse(document.getElementById('payload').textContent);
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const pins = document.getElementById('pins');
+  let buf = '', busy = false;
+  const draw = (err) => {
+    pins.classList.toggle('err', !!err);
+    pins.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', !err && i < buf.length));
+  };
+  async function open(code) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.s), iterations: P.n, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.i) }, key, b64(P.c));
+    return new TextDecoder().decode(plain);
+  }
+  async function key(k) {
+    if (busy) return;
+    if (k === 'del') { buf = buf.slice(0, -1); draw(); return; }
+    if (buf.length >= 4) return;
+    buf += k; draw();
+    if (buf.length < 4) return;
+    busy = true;
+    try {
+      const html = await open(buf);
+      try { sessionStorage.setItem('kq-u', '1'); } catch (e) {}
+      document.open(); document.write(html); document.close();
+    } catch (e) {
+      draw(true);
+      if (navigator.vibrate) navigator.vibrate(120);
+      setTimeout(() => { buf = ''; busy = false; draw(); }, 650);
+    }
+  }
+  document.querySelectorAll('#pad [data-k]').forEach((b) => b.onclick = () => key(b.dataset.k));
+  document.addEventListener('keydown', (e) => {
+    if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('del');
+  });
+})();
+</script>
+</body>
+</html>
