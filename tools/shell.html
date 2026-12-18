@@ -77,12 +77,12 @@
   <div class="brand" lang="en">Project Kodiaq</div>
 </div>
 
-<form id="f" autocomplete="off">
+<form id="f" autocomplete="off" novalidate>
   <div class="row">
     <input id="user" class="plain" type="text" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Kullanıcı adı" aria-label="Kullanıcı adı">
   </div>
   <div class="row">
-    <input id="pw" type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Şifre" aria-label="Şifre">
+    <input id="pw" type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" placeholder="PIN" aria-label="PIN">
     <button type="submit" aria-label="Devam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </div>
 </form>
@@ -107,13 +107,28 @@
     return new TextDecoder().decode(plain);
   }
 
+  function fail() {
+    body.classList.remove('busy');
+    body.classList.add('err');
+    msg.textContent = 'Hatalı giriş';
+    if (navigator.vibrate) navigator.vibrate(120);
+    setTimeout(() => {
+      body.classList.remove('err');
+      pw.value = '';
+      msg.textContent = '';
+      busy = false;
+      (user.value.trim() ? pw : user).focus();
+    }, 1000);
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (busy || !user.value.trim() || !pw.value) return;
+    if (busy) return;
+    if (!user.value.trim() || !/^[0-9]{4}$/.test(pw.value)) { busy = true; body.classList.add('busy'); setTimeout(fail, 150); return; }
     busy = true;
     body.classList.add('busy');
     try {
-      // Anahtar kullanıcı adını da içerir: kullanıcı adı yanlışsa şifre doğru olsa da açılmaz
+      // Anahtar kullanıcı adını da içerir: kullanıcı adı yanlışsa PIN doğru olsa da açılmaz
       const html = await open(user.value.trim().toLowerCase() + '|' + pw.value);
       body.classList.remove('busy');
       body.classList.add('ok');
@@ -122,17 +137,7 @@
       setTimeout(() => body.classList.add('leaving'), 1000);
       setTimeout(() => { document.open(); document.write(html); document.close(); }, 1500);
     } catch (err) {
-      body.classList.remove('busy');
-      body.classList.add('err');
-      msg.textContent = 'Şifre doğru değil';
-      if (navigator.vibrate) navigator.vibrate(120);
-      setTimeout(() => {
-        body.classList.remove('err');
-        pw.value = '';
-        msg.textContent = '';
-        busy = false;
-        (user.value.trim() ? pw : user).focus();
-      }, 1000);
+      fail();
     }
   });
   user.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pw.focus(); } });
