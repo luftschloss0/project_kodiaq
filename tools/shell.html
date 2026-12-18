@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,33 +16,80 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Project Kodiaq</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;color:#EDEDED}
+  :root{--ink:#EDEDED;--muted:#8c8c8c;--dim:#3a3a3a;--red:#FF6B81;--ease:cubic-bezier(.45,0,.55,1)}
+  html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:env(safe-area-inset-top) 28px env(safe-area-inset-bottom);box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  .brand{font-size:15px;font-weight:300;letter-spacing:.42em;text-transform:uppercase;margin-right:-.42em;text-align:center}
-  form{display:flex;align-items:center;width:100%;max-width:300px;margin-top:56px;border-bottom:1px solid #2c2c2c;transition:border-color .2s}
-  form.err{border-bottom-color:#FF6B81}
-  input{flex:1;min-width:0;background:none;border:0;outline:none;color:#EDEDED;font:300 18px/1.2 inherit;padding:12px 0;letter-spacing:.12em}
-  input::placeholder{color:#3a3a3a;letter-spacing:.2em}
-  button{width:44px;height:44px;border:0;background:none;color:#8c8c8c;cursor:pointer;display:grid;place-items:center;flex:none}
+    padding:env(safe-area-inset-top) 28px env(safe-area-inset-bottom);box-sizing:border-box;-webkit-tap-highlight-color:transparent;
+    transition:opacity .5s ease}
+  body.leaving{opacity:0}
+
+  /* Yay ve marka */
+  .stage{position:relative;width:min(300px,78vw);aspect-ratio:1;display:grid;place-items:center}
+  .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .track{fill:none;stroke:#141414;stroke-width:1}
+  .spin{transform-box:view-box;transform-origin:150px 150px;animation:spin 56s linear infinite}
+  .breathe{animation:breathe 6s var(--ease) infinite}
+  .arc{fill:none;stroke:var(--ink);stroke-width:1.25;stroke-linecap:round;stroke-dasharray:220 660;
+    transition:stroke .3s ease,stroke-dasharray .9s var(--ease)}
+  .brand{position:relative;font-size:13px;font-weight:300;letter-spacing:.42em;text-transform:uppercase;
+    margin-right:-.42em;text-align:center;white-space:nowrap}
+
+  /* Giriş alanı */
+  form{display:flex;align-items:center;width:100%;max-width:300px;margin-top:48px;border-bottom:1px solid #2c2c2c;
+    transition:border-color .25s ease}
+  input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:300 18px/1.2 inherit;
+    padding:12px 0;letter-spacing:.12em}
+  button{width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;flex:none}
   button svg{width:22px;height:22px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* Durumlar */
+  body.busy .spin{animation-duration:9s}
+  body.busy .breathe{animation-duration:2.4s}
+  body.err .arc{stroke:var(--red)}
+  body.err form{border-bottom-color:var(--red);animation:shake .45s var(--ease)}
+  body.ok .arc{stroke-dasharray:880 0}
+
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes breathe{0%,100%{opacity:.28}50%{opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}
+    60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+
+  @media (prefers-reduced-motion: reduce){
+    .spin,.breathe,body.err form{animation:none}
+    .breathe{opacity:.7}
+    .arc{transition:none}
+  }
 </style>
 </head>
 <body>
-<div class="brand">Project Kodiaq</div>
+<div class="stage" id="stage">
+  <svg viewBox="0 0 300 300" aria-hidden="true">
+    <circle class="track" cx="150" cy="150" r="140"/>
+    <g class="spin"><g class="breathe">
+      <circle class="arc" id="arc" cx="150" cy="150" r="140" transform="rotate(-90 150 150)"/>
+    </g></g>
+  </svg>
+  <div class="brand" lang="en">Project Kodiaq</div>
+</div>
+
 <form id="f" autocomplete="off">
   <input id="pw" type="password" name="x" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Şifre">
   <button type="submit" aria-label="Devam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
 </form>
+<div class="sr" id="msg" role="status" aria-live="polite"></div>
+
 <script type="application/json" id="payload">__PAYLOAD__</script>
 <script>
 'use strict';
 (function () {
   const P = JSON.parse(document.getElementById('payload').textContent);
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const form = document.getElementById('f'), pw = document.getElementById('pw');
+  const body = document.body, form = document.getElementById('f'), pw = document.getElementById('pw');
+  const msg = document.getElementById('msg');
   let busy = false;
+
   async function open(code) {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.s), iterations: P.n, hash: 'SHA-256' },
@@ -50,18 +97,32 @@
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.i) }, key, b64(P.c));
     return new TextDecoder().decode(plain);
   }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy || !pw.value) return;
     busy = true;
+    body.classList.add('busy');
     try {
       const html = await open(pw.value);
+      body.classList.remove('busy');
+      body.classList.add('ok');
+      msg.textContent = 'Giriş yapıldı';
       try { sessionStorage.setItem('kq-u', '1'); } catch (err) {}
-      document.open(); document.write(html); document.close();
+      setTimeout(() => body.classList.add('leaving'), 1000);
+      setTimeout(() => { document.open(); document.write(html); document.close(); }, 1500);
     } catch (err) {
-      form.classList.add('err');
+      body.classList.remove('busy');
+      body.classList.add('err');
+      msg.textContent = 'Şifre doğru değil';
       if (navigator.vibrate) navigator.vibrate(120);
-      setTimeout(() => { pw.value = ''; form.classList.remove('err'); busy = false; pw.focus(); }, 900);
+      setTimeout(() => {
+        body.classList.remove('err');
+        pw.value = '';
+        msg.textContent = '';
+        busy = false;
+        pw.focus();
+      }, 1000);
     }
   });
   pw.focus();
