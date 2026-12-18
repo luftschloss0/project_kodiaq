@@ -1,5 +1,5 @@
 /* Project Kodiaq – çevrimdışı önbellek. Hiçbir veri dışarı gönderilmez. */
-const CACHE = 'kodiaq-v7';
+const CACHE = 'kodiaq-v8';
 const LOCAL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const CDN = [
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js'

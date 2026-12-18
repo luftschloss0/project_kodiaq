@@ -36,10 +36,12 @@
     margin-right:-.42em;text-align:center;white-space:nowrap}
 
   /* Giriş alanı */
-  form{display:flex;align-items:center;width:100%;max-width:300px;margin-top:48px;border-bottom:1px solid #2c2c2c;
-    transition:border-color .25s ease}
+  form{width:100%;max-width:300px;margin-top:48px}
+  .row{display:flex;align-items:center;border-bottom:1px solid #2c2c2c;margin-top:18px;transition:border-color .25s ease}
+  .row:first-child{margin-top:0}
   input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:300 18px/1.2 inherit;
     padding:12px 0;letter-spacing:.12em}
+  input.plain{letter-spacing:.06em}
   button{width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;flex:none}
   button svg{width:22px;height:22px}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -48,7 +50,8 @@
   body.busy .spin{animation-duration:9s}
   body.busy .breathe{animation-duration:2.4s}
   body.err .arc{stroke:var(--red)}
-  body.err form{border-bottom-color:var(--red);animation:shake .45s var(--ease)}
+  body.err .row{border-bottom-color:var(--red)}
+  body.err form{animation:shake .45s var(--ease)}
   body.ok .arc{stroke-dasharray:880 0}
 
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -75,8 +78,13 @@
 </div>
 
 <form id="f" autocomplete="off">
-  <input id="pw" type="password" name="x" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Şifre">
-  <button type="submit" aria-label="Devam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  <div class="row">
+    <input id="user" class="plain" type="text" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Kullanıcı adı" aria-label="Kullanıcı adı">
+  </div>
+  <div class="row">
+    <input id="pw" type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Şifre" aria-label="Şifre">
+    <button type="submit" aria-label="Devam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
 </form>
 <div class="sr" id="msg" role="status" aria-live="polite"></div>
 
@@ -86,7 +94,8 @@
 (function () {
   const P = JSON.parse(document.getElementById('payload').textContent);
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const body = document.body, form = document.getElementById('f'), pw = document.getElementById('pw');
+  const body = document.body, form = document.getElementById('f'), pw = document.getElementById('pw'),
+    user = document.getElementById('user');
   const msg = document.getElementById('msg');
   let busy = false;
 
@@ -100,11 +109,12 @@
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (busy || !pw.value) return;
+    if (busy || !user.value.trim() || !pw.value) return;
     busy = true;
     body.classList.add('busy');
     try {
-      const html = await open(pw.value);
+      // Anahtar kullanıcı adını da içerir: kullanıcı adı yanlışsa şifre doğru olsa da açılmaz
+      const html = await open(user.value.trim().toLowerCase() + '|' + pw.value);
       body.classList.remove('busy');
       body.classList.add('ok');
       msg.textContent = 'Giriş yapıldı';
@@ -121,11 +131,12 @@
         pw.value = '';
         msg.textContent = '';
         busy = false;
-        pw.focus();
+        (user.value.trim() ? pw : user).focus();
       }, 1000);
     }
   });
-  pw.focus();
+  user.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pw.focus(); } });
+  user.focus();
 })();
 </script>
 </body>
