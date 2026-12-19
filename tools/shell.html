@@ -103,8 +103,12 @@
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.s), iterations: P.n, hash: 'SHA-256' },
       base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.i) }, key, b64(P.c));
-    return new TextDecoder().decode(plain);
+    // Her içerik ayrı bir kodla şifreli; bu kodla açılanı bul
+    for (const it of (P.items || [{ i: P.i, c: P.c }])) {
+      try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(it.i) }, key, b64(it.c))); }
+      catch (e) { /* sonraki */ }
+    }
+    throw new Error('no match');
   }
 
   function fail() {
